@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Путь одной новости</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Unbounded:wght@500;700&display=swap">
+<style>
+  /* Концепция: маршрут одной настоящей новости. Каждое поле новости имеет свой цвет маркера
+     и сохраняет его на всех этапах, поэтому цвет показывает, что куда переехало. */
+  :root {
+    color-scheme: light;
+    --paper: #eff0f8;
+    --panel: #fbfbff;
+    --ink: #1a1b3a;
+    --muted: #565a7c;
+    --line: #cfd1e6;
+    --accent: #3a32d6;
+    --on-accent: #ffffff;
+    --f-title: #ffe27a;
+    --f-link: #a6e8cf;
+    --f-date: #ffc4da;
+    --f-sum: #c0d8ff;
+    --bad: #b3123f;
+    --good: #0b6b50;
+    --display: "Unbounded", "Arial Black", Verdana, sans-serif;
+    --body: "Golos Text", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --mono: "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --paper: #12132a; --panel: #1b1d3a; --ink: #eceDfb; --muted: #a7abcd; --line: #33365c;
+      --accent: #aaa7ff; --on-accent: #14152e;
+      --f-title: #6a5500; --f-link: #0f5a47; --f-date: #7b2650; --f-sum: #254a8f;
+      --bad: #ff8fab; --good: #74e0bf;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #12132a; --panel: #1b1d3a; --ink: #eceDfb; --muted: #a7abcd; --line: #33365c;
+    --accent: #aaa7ff; --on-accent: #14152e;
+    --f-title: #6a5500; --f-link: #0f5a47; --f-date: #7b2650; --f-sum: #254a8f;
+    --bad: #ff8fab; --good: #74e0bf;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 400 17px/1.6 var(--body);
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 1180px; margin-inline: auto; }
+  h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; }
+  h1 { font-size: clamp(38px, 8.2vw, 104px); line-height: 1.02; font-weight: 700; letter-spacing: -0.02em; }
+  h2 { font-size: clamp(26px, 3.6vw, 40px); line-height: 1.15; font-weight: 700; }
+  h3 { font-size: clamp(20px, 2.3vw, 25px); line-height: 1.25; font-weight: 500; }
+  p { margin: 0; }
+  a { color: var(--accent); }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  code { font-family: var(--mono); font-size: 0.86em; }
+  .label {
+    font: 600 12px/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+  }
+  .text { max-width: 66ch; display: grid; gap: 14px; }
+  .text b { font-weight: 600; }
+
+  mark { color: inherit; padding: 0.08em 0.2em; border-radius: 3px; transition: background-color 0.15s; }
+  .f-title { background: var(--f-title); }
+  .f-link { background: var(--f-link); }
+  .f-date { background: var(--f-date); }
+  .f-sum { background: var(--f-sum); }
+  body[data-focus="title"] mark:not(.f-title),
+  body[data-focus="link"] mark:not(.f-link),
+  body[data-focus="date"] mark:not(.f-date),
+  body[data-focus="sum"] mark:not(.f-sum) { background: transparent; }
+
+  .code {
+    margin: 0; padding: 16px 18px; overflow-x: auto; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 4px;
+    font: 400 14px/1.7 var(--mono); tab-size: 2;
+  }
+  .code.wrapped { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .dim { color: var(--muted); }
+  figure { margin: 0; display: grid; gap: 8px; min-width: 0; }
+  figcaption { color: var(--muted); font-size: 14px; }
+
+  /* Первый экран */
+  .hero { padding-block: 56px 40px; display: grid; gap: 32px; }
+  .hero-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px; align-items: start; }
+  .lead { font-size: 20px; line-height: 1.5; display: grid; gap: 14px; }
+  .scroll { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
+  .out { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 15px; }
+  .out th, .out td { padding: 10px 14px; text-align: left; vertical-align: top; }
+  .out th { font: 600 12px/1.3 var(--mono); color: var(--muted); border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .nowrap { white-space: nowrap; }
+  .out td:nth-child(4), .out td:nth-child(7) { min-width: 220px; }
+
+  /* Панель цветов */
+  .legend {
+    position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-block: 10px;
+    background: var(--paper); border-bottom: 1px solid var(--line);
+  }
+  .legend .label { margin-right: 6px; }
+  .legend button {
+    font: 500 14px/1 var(--body); color: var(--ink); cursor: pointer; min-height: 32px;
+    padding: 7px 11px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel);
+  }
+  .legend button.f-title { background: var(--f-title); }
+  .legend button.f-link { background: var(--f-link); }
+  .legend button.f-date { background: var(--f-date); }
+  .legend button.f-sum { background: var(--f-sum); }
+  .legend button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+
+  section.block { padding-block: 64px 8px; display: grid; gap: 24px; }
+
+  /* Схема маршрута */
+  .map { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; }
+  .map a {
+    display: grid; gap: 4px; height: 100%; padding: 12px 10px 12px 0; text-decoration: none; color: var(--ink);
+    border-top: 3px solid var(--accent);
+  }
+  .map a:hover b { color: var(--accent); }
+  .map b { font: 500 15px/1.25 var(--display); }
+  .map span { font: 400 12px/1.4 var(--mono); color: var(--muted); }
+
+  /* Инструменты */
+  .tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
+  .tool { padding-block: 16px; border-top: 1px solid var(--line); display: grid; gap: 6px; align-content: start; }
+  .tool h3 { font-size: 18px; }
+
+  /* Этапы */
+  .stage {
+    display: grid; grid-template-columns: 64px minmax(0, 1fr) 280px; gap: 0 32px;
+    padding-bottom: 56px; position: relative;
+  }
+  .stage::before {
+    content: ""; position: absolute; left: 21px; top: 0; bottom: 0; width: 3px; background: var(--accent);
+  }
+  .stage:last-child::before { bottom: auto; height: 44px; }
+  .num {
+    position: relative; width: 45px; height: 45px; display: grid; place-items: center;
+    background: var(--accent); color: var(--on-accent); font: 700 18px/1 var(--display); border-radius: 50%;
+  }
+  .stage-main { display: grid; gap: 18px; min-width: 0; align-content: start; padding-top: 6px; }
+  .terms { display: grid; gap: 14px; align-content: start; padding-top: 10px; font-size: 14.5px; line-height: 1.5; }
+  .terms .label { display: block; }
+  dl { margin: 0; display: grid; gap: 12px; }
+  dt { font-family: var(--mono); font-weight: 600; font-size: 14px; }
+  dd { margin: 2px 0 0; color: var(--muted); }
+
+  .status { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 20px; }
+  .status div { border-top: 1px solid var(--line); padding-block: 10px; font-size: 14.5px; line-height: 1.4; }
+  .status b { display: block; font: 600 20px/1.3 var(--mono); }
+
+  .bars { display: grid; gap: 10px; font-size: 15px; }
+  .bar { display: grid; grid-template-columns: 120px minmax(0, 1fr) 76px; gap: 12px; align-items: center; }
+  .track { height: 12px; background: var(--line); }
+  .fill { height: 100%; background: var(--accent); }
+  .bar span:last-child { font: 400 14px/1 var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* История с ошибкой */
+  .incident { background: var(--accent); color: var(--on-accent); padding: clamp(24px, 5vw, 56px); display: grid; gap: 24px; margin-top: 8px; }
+  .incident h2 { max-width: 20ch; }
+  .incident .text { max-width: 70ch; }
+  .incident .code { color: var(--ink); border-color: transparent; }
+  .incident figcaption { color: inherit; }
+  .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .bad { color: var(--bad); font-weight: 600; }
+  .good { color: var(--good); font-weight: 600; }
+
+  /* Таблицы сравнения */
+  .compare { width: 100%; min-width: 780px; border-collapse: collapse; font-size: 15.5px; line-height: 1.45; }
+  .compare th, .compare td { padding: 12px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  .compare th { font: 600 12px/1.3 var(--mono); color: var(--muted); letter-spacing: 0.04em; }
+  .compare tr:last-child td { border-bottom: 0; }
+  .compare td:first-child { font-weight: 600; }
+
+  .limits { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
+  .limits li { padding-block: 14px; border-top: 1px solid var(--line); }
+  .limits b { display: block; font-weight: 600; }
+
+  footer { padding-block: 64px 48px; color: var(--muted); font-size: 14px; }
+
+  @media (max-width: 1020px) {
+    .stage { grid-template-columns: 64px minmax(0, 1fr); }
+    .terms { grid-column: 2; padding-top: 20px; }
+    .map { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 12px; }
+    .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 16px; }
+    .lead { font-size: 18px; }
+    .stage { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-bottom: 44px; }
+    .stage::before { display: none; }
+    .terms { grid-column: 1; }
+    .map, .tools, .two, .limits { grid-template-columns: minmax(0, 1fr); }
+    .status { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bar { grid-template-columns: 96px minmax(0, 1fr) 68px; gap: 8px; }
+    .code { font-size: 13px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    mark { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <p class="label">Проект test-project · разбор технологий</p>
+  <h1>Путь одной новости</h1>
+  <div class="hero-grid">
+    <div class="lead">
+      <p>Парсер за один запуск обошёл 11 источников, собрал 278 новостей о криптовалютах и сохранил их в таблицу. Отдельный скрипт собирает из этой таблицы страницу.</p>
+      <p>Здесь разобрано, на каких технологиях это работает и почему выбраны именно они. Проводником будет настоящая заметка CoinDesk от 5 ноября 2026 года.</p>
+    </div>
+    <figure>
+      <figcaption>Так заметка выглядит в ленте сайта. Упрощено: показаны не все поля, длинные значения сокращены</figcaption>
+<pre class="code wrapped"><span class="dim">&lt;item&gt;</span>
+  <span class="dim">&lt;title&gt;</span><mark class="f-title">Zcash is about to freeze $16 million in its oldest privacy pool</mark><span class="dim">&lt;/title&gt;</span>
+  <span class="dim">&lt;link&gt;</span><mark class="f-link">https://www.coindesk.com/tech/2026/11/05/zcash-is-about-to-…</mark><span class="dim">&lt;/link&gt;</span>
+  <span class="dim">&lt;pubDate&gt;</span><mark class="f-date">Thu, 05 Nov 2026 05:47:01 +0000</mark><span class="dim">&lt;/pubDate&gt;</span>
+  <span class="dim">&lt;description&gt;</span><mark class="f-sum">About 12,200 ZEC remains in Sprout, the privacy pool…</mark><span class="dim">&lt;/description&gt;</span>
+<span class="dim">&lt;/item&gt;</span></pre>
+    </figure>
+  </div>
+  <figure>
+    <figcaption>А так она выглядит в news.csv. Упрощено: ссылка и описание сокращены здесь, в файле они полные</figcaption>
+    <div class="scroll">
+      <table class="out">
+        <thead><tr><th>source</th><th>source_type</th><th>market</th><th>title</th><th>url</th><th>published_at</th><th>summary</th></tr></thead>
+        <tbody><tr>
+          <td>CoinDesk</td><td>media</td><td>international</td>
+          <td><mark class="f-title">Zcash is about to freeze $16 million in its oldest privacy pool</mark></td>
+          <td><mark class="f-link">coindesk.com/tech/…</mark></td>
+          <td class="nowrap"><mark class="f-date">2026-11-05 08:47</mark></td>
+          <td><mark class="f-sum">About 12,200 ZEC remains in Sprout, the privacy pool…</mark></td>
+        </tr></tbody>
+      </table>
+    </div>
+  </figure>
+</header>
+
+<nav class="legend" aria-label="Подсветка полей новости">
+  <span class="label">Следить за полем</span>
+  <button type="button" id="focus-all" data-field="" aria-pressed="true">Все</button>
+  <button type="button" id="focus-title" class="f-title" data-field="title" aria-pressed="false">Заголовок</button>
+  <button type="button" id="focus-link" class="f-link" data-field="link" aria-pressed="false">Ссылка</button>
+  <button type="button" id="focus-date" class="f-date" data-field="date" aria-pressed="false">Дата</button>
+  <button type="button" id="focus-sum" class="f-sum" data-field="sum" aria-pressed="false">Описание</button>
+</nav>
+
+<main>
+
+<section class="block" aria-labelledby="map-title">
+  <h2 id="map-title">Весь маршрут</h2>
+  <div class="text"><p>Путь новости удобно разделить на семь этапов. Такая цепочка называется конвейером обработки данных.</p><p>Схема упрощена. Шаг 1 выполняет сам сайт, шаги 2–6 делает <code>news_parser.py</code>, а шаг 7 делает отдельный скрипт <code>build_page.py</code>, который запускают вручную. В коде проверка ключевых слов идёт раньше разбора даты, а дубли и сортировка обрабатываются после сбора всех источников.</p></div>
+  <ol class="map">
+    <li><a href="#s1"><b>Лента</b><span>RSS, XML</span></a></li>
+    <li><a href="#s2"><b>Загрузка</b><span>HTTP, requests</span></a></li>
+    <li><a href="#s3"><b>Разбор</b><span>xml.etree</span></a></li>
+    <li><a href="#s4"><b>Дата</b><span>datetime</span></a></li>
+    <li><a href="#s5"><b>Отбор</b><span>keywords.txt</span></a></li>
+    <li><a href="#s6"><b>Таблица</b><span>CSV, UTF-8</span></a></li>
+    <li><a href="#s7"><b>Страница</b><span>HTML, CSS, JS</span></a></li>
+  </ol>
+</section>
+
+<section class="block" aria-labelledby="tools-title">
+  <h2 id="tools-title">Что нужно до старта</h2>
+  <div class="text"><p>Прежде чем читать ленты, мы подготовили рабочее место. Это четыре вещи, которые есть почти в любом проекте на Python.</p></div>
+  <div class="tools">
+    <div class="tool">
+      <h3>Python 3.14</h3>
+      <p><b>Что это.</b> Язык программирования. Файлы <code>news_parser.py</code> и <code>build_page.py</code> написаны на нём.</p>
+      <p><b>Почему он.</b> Код читается почти как текст, а работа с сетью, датами и таблицами уже встроена в язык. Для сбора данных это один из самых распространённых инструментов.</p>
+    </div>
+    <div class="tool">
+      <h3>Виртуальное окружение .venv</h3>
+      <p><b>Что это.</b> Отдельная папка со своими библиотеками. Сам Python в ней не копия: <code>.venv/bin/python</code> это ссылка на Python, установленный в системе.</p>
+      <p><b>Зачем.</b> Библиотеки этого проекта не смешиваются с другими проектами на компьютере. Папку можно удалить и создать заново, и система не пострадает. Поэтому команды начинаются с <code>.venv/bin/python</code>.</p>
+    </div>
+    <div class="tool">
+      <h3>pip</h3>
+      <p><b>Что это.</b> Менеджер пакетов: программа, которая скачивает готовые библиотеки и ставит их в окружение.</p>
+      <p><b>Зачем.</b> Библиотека — это чужой проверенный код. С ней не нужно писать сетевые запросы с нуля.</p>
+    </div>
+    <div class="tool">
+      <h3>requirements.txt</h3>
+      <p><b>Что это.</b> Список библиотек, которые проект использует напрямую. У нас там одна строка: <code>requests==2.34.2</code>.</p>
+      <p><b>Зачем.</b> На другом компьютере одна команда поставит ту же версию <code>requests</code>. Вместе с ней pip поставит ещё 4 пакета, от которых она зависит: <code>certifi</code>, <code>charset-normalizer</code>, <code>idna</code> и <code>urllib3</code>. Их версии и версия Python не закреплены, поэтому полного совпадения файл не гарантирует.</p>
+    </div>
+  </div>
+</section>
+
+<section class="block" aria-labelledby="route-title">
+  <h2 id="route-title">Семь шагов</h2>
+  <div>
+
+    <article class="stage" id="s1">
+      <div class="num" aria-hidden="true">1</div>
+      <div class="stage-main">
+        <h3>Лента: новость уже лежит в удобном виде</h3>
+        <div class="text">
+          <p>У большинства новостных сайтов есть вторая, служебная страница для программ. Это RSS-лента. В ней нет дизайна и рекламы, только свежие записи в строгом формате: заголовок, ссылка, дата, описание.</p>
+          <p><b>Почему RSS, а не чтение обычных страниц.</b> Страницы сайта меняются при каждом редизайне, и парсер пришлось бы чинить. Формат RSS стабилен, и сайт публикует его специально для чтения программами. К тому же обычные страницы часто закрыты: <code>rbc.ru/crypto</code> ответил отказом, а лента РБК открылась. Адрес этой ленты подобран по образцу других лент РБК и официально не подтверждён: проверить его на странице раздела не удалось.</p>
+          <p><b>Почему сначала проверили ленты.</b> Рабочий адрес ещё не значит рабочий источник. Лента Blockworks открывалась без ошибок, но на момент проверки последняя запись в ней была от 7 января. Поэтому мы смотрели на дату самой свежей записи и заменили Blockworks на The Defiant.</p>
+        </div>
+      </div>
+      <aside class="terms" aria-label="Термины шага 1">
+        <span class="label">Термины</span>
+        <dl>
+          <div><dt>RSS</dt><dd>Формат для публикации свежих записей сайта. Лента показывает только последние записи, обычно от 10 до 100.</dd></div>
+          <div><dt>XML</dt><dd>Способ записать данные с помощью тегов. RSS устроен как XML.</dd></div>
+          <div><dt>Тег</dt><dd>Метка вокруг значения: <code>&lt;title&gt;текст&lt;/title&gt;</code>. Она говорит программе, что это за значение.</dd></div>
+          <div><dt>Парсер</dt><dd>Программа, которая разбирает текст на нужные части.</dd></div>
+        </dl>
+      </aside>
+    </article>
+
+    <article class="stage" id="s2">
+      <div class="num" aria-hidden="true">2</div>
+      <div class="stage-main">
+        <h3>Загрузка: просим сайт отдать ленту</h3>
+        <div class="text">
+          <p>Браузер открывает сайты по протоколу HTTP, и парсер делает то же самое, только без окна. За это отвечает библиотека <code>requests</code>. На момент первой проверки лента CoinDesk весила 30 563 байта. Размер меняется вместе с новостями.</p>
+        </div>
+<pre class="code">response = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=REQUEST_TIMEOUT)
+response.raise_for_status()   <span class="dim"># если сайт вернул ошибку, сообщить о ней</span></pre>
+        <div class="text">
+          <p><b>Почему requests.</b> Встроенный в Python модуль тоже умеет скачивать, и им мы проверяли ленты. Но с <code>requests</code> загрузка занимает одну понятную строку, а ошибки сервера легко превратить в запись в журнале.</p>
+          <p><b>Три детали.</b> Парсер честно представляется как <code>crypto-news-parser/1.0</code>, а не притворяется браузером. Подключения и каждой порции данных он ждёт не дольше 30 секунд, чтобы зависший сайт не остановил всё. Это предел ожидания, а не всей загрузки: медленная лента может скачиваться дольше. И он скачивает каждую ленту один раз за запуск, чтобы не нагружать чужие серверы.</p>
+        </div>
+        <p class="label">Ответы, которые мы встретили (на момент проверки)</p>
+        <div class="status">
+          <div><b>200</b>Всё в порядке, данные получены</div>
+          <div><b>401</b>Нужна авторизация: страница rbc.ru/crypto</div>
+          <div><b>403</b>Доступ запрещён: новости Blockworks</div>
+          <div><b>404</b>Страницы нет: bits.media/rss/</div>
+        </div>
+      </div>
+      <aside class="terms" aria-label="Термины шага 2">
+        <span class="label">Термины</span>
+        <dl>
+          <div><dt>HTTP</dt><dd>Правила разговора программы с сайтом: один запрос и один ответ.</dd></div>
+          <div><dt>Код ответа</dt><dd>Трёхзначное число, которым сервер сообщает результат запроса.</dd></div>
+          <div><dt>User-Agent</dt><dd>Подпись в запросе: кто спрашивает. Сайт может отвечать разным клиентам по-разному.</dd></div>
+          <div><dt>Таймаут</dt><dd>Предел ожидания. Когда он истекает, программа считает запрос неудачным.</dd></div>
+        </dl>
+      </aside>
+    </article>
+
+    <article class="stage" id="s3">
+      <div class="num" aria-hidden="true">3</div>
+      <div class="stage-main">
+        <h3>Разбор: из текста получаются поля</h3>
+        <div class="text">
+          <p>Пока лента для программы просто длинный текст. Встроенный модуль <code>xml.etree</code> превращает его в дерево: у ленты есть новости, у новости есть поля. Парсер берёт нужные поля и складывает их в словарь.</p>
+        </div>
+<pre class="code">{
+  "source": "CoinDesk",
+  "source_type": "media",
+  "market": "international",
+  "title": "<mark class="f-title">Zcash is about to freeze $16 million in its oldest privacy pool</mark>",
+  "url": "<mark class="f-link">https://www.coindesk.com/tech/2026/11/05/zcash-is-about-to-…</mark>",
+  "date": <mark class="f-date">2026-11-05 08:47:01+03:00</mark>,
+  "summary": "<mark class="f-sum">About 12,200 ZEC remains in Sprout, the privacy pool…</mark>"
+}</pre>
+        <div class="text">
+          <p>Упрощено: длинные значения сокращены здесь, а дата показана текстом, хотя в памяти программы это отдельный объект даты. Как она получается, разобрано в шаге 4.</p>
+          <p>Заодно текст приводится в порядок: убираются HTML-теги и лишние пробелы. Слишком длинные описания обрезаются до 300 символов, чтобы таблица оставалась компактной. На момент проверки самое длинное описание в лентах занимало 550 символов. Заметка из примера короче, поэтому сохраняется целиком.</p>
+          <p><b>Почему встроенный модуль.</b> Сначала мы взяли популярную библиотеку <code>feedparser</code>, и она перепутала данные. <a href="#incident">Об этой ошибке ниже</a>. Модуль <code>xml.etree</code> умеет смотреть только на прямые поля новости, а нам нужно было именно это. Плюс на одну зависимость меньше.</p>
+        </div>
+      </div>
+      <aside class="terms" aria-label="Термины шага 3">
+        <span class="label">Термины</span>
+        <dl>
+          <div><dt>Словарь</dt><dd>Набор пар «название и значение». Новость в памяти программы хранится именно так.</dd></div>
+          <div><dt>Дерево</dt><dd>Вложенная структура: элемент содержит другие элементы, как папка содержит файлы.</dd></div>
+          <div><dt>Зависимость</dt><dd>Внешняя библиотека, без которой проект не работает. Чем их меньше, тем проще поддержка.</dd></div>
+        </dl>
+      </aside>
+    </article>
+
+    <article class="stage" id="s4">
+      <div class="num" aria-hidden="true">4</div>
+      <div class="stage-main">
+        <h3>Дата: единое время для всех источников</h3>
+        <div class="text">
+          <p>Источники пишут время в разных часовых поясах. CoinDesk указывает UTC, Банк России — московское, SEC — время Нью-Йорка. Если сравнивать такие записи как есть, порядок новостей будет неверным.</p>
+        </div>
+<pre class="code"><mark class="f-date">Thu, 05 Nov 2026 05:47:01 +0000</mark>   <span class="dim">было: 05:47 по UTC</span>
+<mark class="f-date">2026-11-05 08:47</mark>                  <span class="dim">стало: тот же момент, 08:47 по Москве</span></pre>
+        <div class="text">
+          <p>Дату разбирают встроенные модули <code>datetime</code> и <code>email.utils</code>. Второй здесь не случайно: формат даты в RSS пришёл из стандарта электронной почты. Московское время задано как постоянный сдвиг на 3 часа, потому что в России нет перехода на летнее время.</p>
+          <p><b>Почему формат ГГГГ-ММ-ДД ЧЧ:ММ.</b> Такие строки сортируются правильно даже как обычный текст. Распознают ли их Excel и Google Таблицы как дату, не проверено.</p>
+        </div>
+      </div>
+      <aside class="terms" aria-label="Термины шага 4">
+        <span class="label">Термины</span>
+        <dl>
+          <div><dt>UTC</dt><dd>Мировое время, от которого отсчитывают часовые пояса. Москва — это UTC+3.</dd></div>
+          <div><dt>+0000</dt><dd>Сдвиг от UTC, записанный прямо в дате. Благодаря ему время можно перевести точно.</dd></div>
+        </dl>
+      </aside>
+    </article>
+
+    <article class="stage" id="s5">
+      <div class="num" aria-hidden="true">5</div>
+      <div class="stage-main">
+        <h3>Отбор: оставляем только нужное</h3>
+        <div class="text">
+          <p><b>Фильтр по словам.</b> Он включён у пяти источников. SEC, Банк России и Frank Media пишут обо всём, а у Decrypt и ForkLog рядом с криптой выходят новости про ИИ и технологии. У них парсер оставляет только записи, где в заголовке или описании есть слово из <code>keywords.txt</code>.</p><p>У CoinDesk фильтр выключен, поэтому наша заметка проходит без проверки. Слов из списка в ней нет, и с включённым фильтром она бы отсеялась. На момент проверки таких записей у CoinDesk было 6 из 25, и не все они явно про крипту: например, заметка об исках к Kalshi.</p>
+          <p>Слова ищутся как часть текста, и регистр не важен. Поэтому «крипто» находит «криптовалюты» и «криптообменники». Падежи фраз так не поймать: для «цифрового рубля» пришлось добавить отдельную строку.</p>
+        </div>
+        <figure>
+          <p class="label">Сколько записей прошло фильтр (на момент проверки)</p>
+          <div class="bars">
+            <div class="bar"><span>Decrypt</span><div class="track"><div class="fill" style="width:55.6%"></div></div><span>20 из 36</span></div>
+            <div class="bar"><span>ForkLog</span><div class="track"><div class="fill" style="width:43.3%"></div></div><span>13 из 30</span></div>
+            <div class="bar"><span>SEC</span><div class="track"><div class="fill" style="width:8%"></div></div><span>2 из 25</span></div>
+            <div class="bar"><span>Банк России</span><div class="track"><div class="fill" style="width:6%"></div></div><span>6 из 100</span></div>
+            <div class="bar"><span>Frank Media</span><div class="track"><div class="fill" style="width:3.3%"></div></div><span>2 из 60</span></div>
+          </div>
+          <figcaption>Первое число есть в parser.log, второе взято из самой ленты и в журнал не записывается.</figcaption>
+        </figure>
+        <div class="text">
+          <p><b>Дубли.</b> Одна новость может попасть в данные дважды. Парсер хранит новости в словаре, где ключ — это ссылка. Вторая новость с той же ссылкой туда просто не добавляется.</p>
+          <p><b>Сортировка.</b> Новости выстраиваются от новых к старым по настоящей дате, поэтому смешанные источники идут в правильном порядке.</p>
+        </div>
+      </div>
+      <aside class="terms" aria-label="Термины шага 5">
+        <span class="label">Термины</span>
+        <dl>
+          <div><dt>Подстрока</dt><dd>Кусок текста внутри другого текста. «крипто» — подстрока слова «криптовалюта».</dd></div>
+          <div><dt>Ключ</dt><dd>Значение, по которому запись находят в словаре. Ключи в словаре не повторяются.</dd></div>
+          <div><dt>Дубль</dt><dd>Повтор записи. В нашем проекте дублем считается новость с той же ссылкой.</dd></div>
+        </dl>
+      </aside>
+    </article>
+
+    <article class="stage" id="s6">
+      <div class="num" aria-hidden="true">6</div>
+      <div class="stage-main">
+        <h3>Таблица: файл, который открывается где угодно</h3>
+        <div class="text">
+          <p>CSV — это таблица в виде обычного текста: одна строка файла равна одной строке таблицы. Вот наша заметка в <code>news.csv</code> целиком:</p>
+        </div>
+<pre class="code wrapped">CoinDesk;media;international;<mark class="f-title">Zcash is about to freeze $16 million in its oldest privacy pool</mark>;<mark class="f-link">https://www.coindesk.com/tech/2026/11/05/zcash-is-about-to-freeze-usd16-million-in-its-oldest-privacy-pool</mark>;<mark class="f-date">2026-11-05 08:47</mark>;<mark class="f-sum">About 12,200 ZEC remains in Sprout, the privacy pool Zcash launched in 2016. Roughly 10,000 coins have left over the past week, but only about 40 moved out Wednesday.</mark></pre>
+        <div class="text">
+          <p><b>Почему CSV.</b> Его открывают Excel, Google Таблицы и почти любая программа для данных. Встроенный модуль <code>csv</code> сам берёт в кавычки значения со спецсимволами, и текст новости не ломает колонки.</p>
+          <p><b>Почему разделитель «;».</b> В русском Excel запятая занята под дроби, поэтому он ждёт точку с запятой. С запятой вся строка попала бы в одну колонку. В самом Excel это не проверено.</p>
+          <p><b>Почему кодировка utf-8-sig.</b> В начало файла записываются три служебных байта, метка BOM. По ней Excel должен понять, что текст в UTF-8, и показать кириллицу без «кракозябр». Метка в файле есть, но в самом Excel файл не открывали, поэтому результат не проверен.</p>
+        </div>
+      </div>
+      <aside class="terms" aria-label="Термины шага 6">
+        <span class="label">Термины</span>
+        <dl>
+          <div><dt>CSV</dt><dd>Comma-Separated Values, значения через разделитель.</dd></div>
+          <div><dt>Кодировка</dt><dd>Правило, по которому буквы хранятся в виде чисел. Если прочитать файл не в той кодировке, вместо букв будет мусор.</dd></div>
+          <div><dt>UTF-8</dt><dd>Самая распространённая кодировка. Вмещает все алфавиты.</dd></div>
+          <div><dt>BOM</dt><dd>Byte Order Mark, метка кодировки в начале файла.</dd></div>
+        </dl>
+      </aside>
+    </article>
+
+    <article class="stage" id="s7">
+      <div class="num" aria-hidden="true">7</div>
+      <div class="stage-main">
+        <h3>Страница: таблица с фильтрами в браузере</h3>
+        <div class="text">
+          <p>Скрипт <code>build_page.py</code> читает <code>news.csv</code>, превращает новости в JSON и вставляет их прямо внутрь <code>news.html</code>. Дальше работают три языка браузера: HTML задаёт структуру, CSS отвечает за внешний вид, JavaScript выполняет фильтры и поиск.</p>
+          <p><b>Почему данные внутри страницы.</b> Браузер из соображений безопасности не читает файлы с диска по своей инициативе. Можно было бы запустить сервер, но для одной страницы это лишняя сложность. Цена такого решения: страницу надо пересобирать после нового запуска парсера.</p>
+          <p><b>Почему без фреймворков.</b> Фильтрам по 278 строкам хватает нескольких десятков строк обычного JavaScript. React или другой фреймворк потребовал бы сборки и зависимостей, а пользы здесь не дал бы.</p>
+          <p><b>Защита от чужого текста.</b> Заголовки приходят с чужих сайтов, поэтому страница вставляет их как обычный текст через <code>textContent</code>. Если в заголовке окажется код, браузер покажет его буквами и не станет выполнять.</p>
+        </div>
+      </div>
+      <aside class="terms" aria-label="Термины шага 7">
+        <span class="label">Термины</span>
+        <dl>
+          <div><dt>JSON</dt><dd>Текстовый формат данных, понятный JavaScript. На нём же записан <code>sources.json</code>.</dd></div>
+          <div><dt>Сервер</dt><dd>Постоянно работающая программа, которая отдаёт страницы и данные по запросу.</dd></div>
+          <div><dt>Фреймворк</dt><dd>Большой готовый каркас для приложений. Полезен, когда приложение действительно большое.</dd></div>
+        </dl>
+      </aside>
+    </article>
+
+  </div>
+</section>
+
+<section class="incident" id="incident" aria-labelledby="incident-title">
+  <p class="label" style="color:inherit">Главный урок проекта</p>
+  <h2 id="incident-title">Программа не упала, а данные были неверны</h2>
+  <div class="text">
+    <p>Первый запуск выглядел идеально: ошибок нет, новости собраны. Но проверка файла показала две странности. У всех 25 новостей CoinDesk не было описания. А у РБК 30 записей превратились в 26, хотя заголовки были разными.</p>
+    <p>Оба сбоя устроил один инструмент. Библиотека <code>feedparser</code> сводит разные поля ленты в одно значение, и результат зависит от того, какие поля встретились и в каком порядке. Простого правила здесь нет: мы проверили это опытами на настоящей ленте и на маленьких примерах.</p>
+  </div>
+  <div class="two">
+    <figure>
+      <figcaption>CoinDesk: описание стирала пара пустых полей (упрощено). Без любого из них описания вернулись у 25 из 25 новостей</figcaption>
+<pre class="code">&lt;description&gt;About 12,200 ZEC…&lt;/description&gt;
+&lt;content:encoded/&gt;  <span class="bad">← пустое</span>
+&lt;dc:description/&gt;   <span class="bad">← пустое</span></pre>
+    </figure>
+    <figure>
+      <figcaption>РБК: ссылка бралась из блока связанных статей (упрощено)</figcaption>
+<pre class="code">&lt;link&gt;…/6ae9e2ea…&lt;/link&gt;   <span class="good">← сама новость</span>
+&lt;rbc_news:related_links&gt;
+  &lt;link&gt;…/6ac619b0…&lt;/link&gt; <span class="bad">← взято это</span>
+&lt;/rbc_news:related_links&gt;</pre>
+    </figure>
+  </div>
+  <div class="text">
+    <p>Итог: 20 ссылок РБК вели не на ту статью, а ещё 4 новости были удалены как дубли. Точечная заплатка для двух сайтов не спасла бы от такой же ошибки у следующего источника. Поэтому мы сменили подход и теперь читаем только прямые поля новости. Ниже фрагмент кода, упрощено: комментарии переписаны для этой страницы.</p>
+  </div>
+<pre class="code">for field in item.findall(tag):   <span class="dim"># findall смотрит только на прямые поля новости</span>
+    text = "".join(field.itertext()).strip()
+    if text:                      <span class="dim"># пустые поля пропускаем</span>
+        return text</pre>
+  <div class="text">
+    <p>После исправления все 30 ссылок РБК совпали с номерами своих новостей, а описания CoinDesk вернулись. Отсутствие ошибок значит только то, что программа не сломалась. Правильность данных нужно проверять отдельно.</p>
+  </div>
+</section>
+
+<section class="block" aria-labelledby="settings-title">
+  <h2 id="settings-title">Настройки живут отдельно от кода</h2>
+  <div class="text">
+    <p>Список источников лежит в <code>sources.json</code>, а ключевые слова в <code>keywords.txt</code>. Чтобы добавить источник или слово, код открывать не нужно. Разделение настроек и логики снижает риск что-то случайно сломать.</p>
+    <p>Форматы выбраны под данные. У источника несколько свойств, и JSON хранит их с названиями. Ключевое слово — это просто строка, поэтому хватает обычного текстового файла.</p>
+  </div>
+<pre class="code">{
+  "name": "Банк России",
+  "source_type": "regulator",
+  "market": "russia",
+  "url": "https://www.cbr.ru/rss/eventrss",
+  "keyword_filter": true
+}</pre>
+</section>
+
+<section class="block" aria-labelledby="fail-title">
+  <h2 id="fail-title">Когда источник не отвечает</h2>
+  <div class="text">
+    <p>Чужие сайты падают, меняют адреса и блокируют запросы. Парсер рассчитан на это заранее.</p>
+    <p>Загрузка каждого источника обёрнута в конструкцию <code>try / except</code>. Она означает: попробуй, а если случилась ошибка, не останавливайся и сделай вот что. Парсер записывает причину в журнал <code>parser.log</code> через встроенный модуль <code>logging</code> и переходит к следующему источнику.</p>
+    <p>Последней строкой парсер печатает итог: сколько источников ответили, сколько упали и какие. Эта же строка попадает в журнал.</p><p>Код завершения сообщает результат другим программам. Код <code>0</code> значит, что ответили все источники. Код <code>2</code> значит, что часть источников упала, а новости остальных сохранены. Код <code>1</code> значит, что не собрано ни одной новости, и старый <code>news.csv</code> остаётся на месте. Так бывает, когда упали все источники или когда сайты ответили, но фильтр отсеял всё.</p>
+  </div>
+</section>
+
+<section class="block" aria-labelledby="choices-title">
+  <h2 id="choices-title">Что выбрали и что отвергли</h2>
+  <div class="scroll">
+    <table class="compare">
+      <thead><tr><th>Задача</th><th>Наш выбор</th><th>Альтернатива</th><th>Почему так</th></tr></thead>
+      <tbody>
+        <tr><td>Получить новости</td><td>RSS-ленты</td><td>Разбор обычных страниц, например через BeautifulSoup</td><td>Лента стабильнее и рассчитана на программы. Страницы меняются и часто закрыты. Адрес ленты РБК при этом подобран и официально не подтверждён.</td></tr>
+        <tr><td>Скачать ленту</td><td>requests</td><td>Встроенный urllib</td><td>Короче и понятнее. Цена: внешняя библиотека и 4 пакета, от которых она зависит.</td></tr>
+        <tr><td>Разобрать RSS</td><td>xml.etree</td><td>feedparser</td><td>Даёт контроль над тем, какое поле берётся. Цена: сломанная лента считается ошибкой источника, а feedparser такие ленты прощает.</td></tr>
+        <tr><td>Хранить результат</td><td>CSV</td><td>База данных, например SQLite</td><td>Открывается в Excel без подготовки. База понадобится, если захочется копить историю.</td></tr>
+        <tr><td>Показать новости</td><td>Один HTML-файл</td><td>Веб-сервер, например Flask</td><td>Работает двойным щелчком, ничего не нужно держать запущенным. Цена: страницу надо пересобирать.</td></tr>
+        <tr><td>Фильтры на странице</td><td>Обычный JavaScript</td><td>React</td><td>Для одной таблицы хватает нескольких функций.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="block" aria-labelledby="tests-title">
+  <h2 id="tests-title">Как мы проверяли</h2>
+  <div class="text"><p>Автоматических тестов в проекте нет. Проверки проводились вручную и временными скриптами, которые в проект не вошли.</p></div>
+  <div class="scroll">
+    <table class="compare">
+      <thead><tr><th>Что проверяли</th><th>Как</th><th>Результат</th></tr></thead>
+      <tbody>
+        <tr><td>Ленты до написания кода</td><td>Загрузили каждую и посмотрели дату свежей записи</td><td>10 из 11 подошли, Blockworks заменён</td></tr>
+        <tr><td>Файл news.csv</td><td>Прочитали его программой: кодировка, даты, порядок, повторы</td><td>Нашли две ошибки, исправили</td></tr>
+        <tr><td>Ссылки РБК</td><td>Сравнили ссылку с номером новости в ленте</td><td>30 из 30 совпали</td></tr>
+        <tr><td>Сбои источников</td><td>В копии проекта подставили 4 сломанных источника</td><td>Все 4 попали в журнал и в итог, работа продолжилась, код завершения 2</td></tr>
+        <tr><td>Удаление дублей</td><td>Добавили одну ленту дважды</td><td>Все 30 повторов убраны</td></tr>
+        <tr><td>Страница news.html</td><td>Прогнали фильтры и поиск в Chrome без окна</td><td>Числа сошлись с news.csv</td></tr>
+        <tr><td>Открытие news.csv в Excel и Google Таблицах</td><td>Не проводилось</td><td>Не проверено</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="block" aria-labelledby="limits-title">
+  <h2 id="limits-title">Чего в проекте пока нет</h2>
+  <ul class="limits">
+    <li><b>Истории новостей</b>Каждый запуск перезаписывает <code>news.csv</code>, а лента отдаёт только последние записи. Для архива нужна база данных.</li>
+    <li><b>Запуска по расписанию</b>Парсер работает, когда его запускают вручную. Расписание можно настроить через cron, стандартный планировщик задач.</li>
+    <li><b>Понимания смысла</b>Фильтр сравнивает слова. Заметка про Solana без слов из списка не пройдёт, а новость со случайным упоминанием крипты пройдёт.</li>
+    <li><b>Описаний Банка России</b>В его ленте их нет, поэтому фильтр смотрит только на заголовок.</li>
+  </ul>
+</section>
+
+</main>
+
+<footer>
+  <p>Итоговые цифры взяты из запуска 5 ноября 2026 года в 12:09. Данные лент указаны на момент проверки и со временем меняются. Python 3.14.2, requests 2.34.2. Код проекта лежит в папке test-project.</p>
+</footer>
+
+</div>
+
+<script>
+  const buttons = document.querySelectorAll(".legend button");
+  buttons.forEach((button) => {
+    button.addEventListener("click", () => {
+      if (button.dataset.field) document.body.dataset.focus = button.dataset.field;
+      else delete document.body.dataset.focus;
+      buttons.forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+    });
+  });
+</script>
+</body>
+</html>

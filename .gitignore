@@ -1,0 +1,26 @@
+# Local Python environment and caches
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+
+# Local news data and operational logs
+news.db*
+news.csv
+news.html
+parser.log*
+
+# Local machine scheduler configuration
+run_scheduled.sh
+com.vera.crypto-news-agent.plist
+
+# Private project notes and local review material
+PRD.md
+CLAUDE.md
+hidden-news-review.md
+dataset-description.md
+
+# Local deployment credentials and state
+.env
+.env.*
+.vercel/

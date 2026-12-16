@@ -1,0 +1,68 @@
+[
+  {
+    "name": "CoinDesk",
+    "source_type": "media",
+    "market": "international",
+    "url": "https://www.coindesk.com/arc/outboundfeeds/rss/"
+  },
+  {
+    "name": "Cointelegraph",
+    "source_type": "media",
+    "market": "international",
+    "url": "https://cointelegraph.com/rss"
+  },
+  {
+    "name": "The Block",
+    "source_type": "media",
+    "market": "international",
+    "url": "https://www.theblock.co/rss.xml"
+  },
+  {
+    "name": "Decrypt",
+    "source_type": "media",
+    "market": "international",
+    "url": "https://decrypt.co/feed"
+  },
+  {
+    "name": "The Defiant",
+    "source_type": "media",
+    "market": "international",
+    "url": "https://thedefiant.io/api/feed"
+  },
+  {
+    "name": "SEC",
+    "source_type": "regulator",
+    "market": "international",
+    "url": "https://www.sec.gov/news/pressreleases.rss"
+  },
+  {
+    "name": "РБК Крипто",
+    "source_type": "media",
+    "market": "russia",
+    "url": "https://rssexport.rbc.ru/crypto/news/30/full.rss"
+  },
+  {
+    "name": "Bits.media",
+    "source_type": "media",
+    "market": "russia",
+    "url": "https://bits.media/rss2/"
+  },
+  {
+    "name": "ForkLog",
+    "source_type": "media",
+    "market": "russia",
+    "url": "https://forklog.com/feed"
+  },
+  {
+    "name": "Frank Media",
+    "source_type": "media",
+    "market": "russia",
+    "url": "https://frankmedia.ru/feed"
+  },
+  {
+    "name": "Банк России",
+    "source_type": "regulator",
+    "market": "russia",
+    "url": "https://www.cbr.ru/rss/eventrss"
+  }
+]
